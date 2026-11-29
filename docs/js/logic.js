@@ -381,9 +381,11 @@
       // what to do when a check fails
       const why = S.claim['why' + (qRaw && qRaw.id)] || '';
       let fix = { show: false, label: '', run: () => {} };
+      const regUrl = C.explorer + '/r/sys/namereg/v0$help&func=Register';
+      if (qk === 'name' && me && !me.who.name && !statusNow) fix = { show: true, label: 'Register a username first (free)', run: () => window.open(regUrl, '_blank', 'noopener') };
       if (statusNow === 'failed') {
         if (/streak|joined yet/.test(why)) fix = { show: true, label: me && me.checkedToday ? 'Checked in today ✓ · come back tomorrow' : 'Check in today', run: () => this.tx(C.mequest, 'CheckIn', [], 0, 'Checked in ✓') };
-        else if (/username/.test(why)) fix = { show: true, label: 'Register a username', run: () => window.open(C.explorer + '/r/sys/namereg/v0$help', '_blank', 'noopener') };
+        else if (/username/.test(why)) fix = { show: true, label: 'Register a username (free)', run: () => window.open(regUrl, '_blank', 'noopener') };
         else if (/hold at least/.test(why)) fix = { show: true, label: 'Get test GNOT from the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') };
         else if (/quest #(\d+) first/.test(why)) { const n = +why.match(/quest #(\d+) first/)[1]; fix = { show: true, label: 'Go to quest #' + n, run: openQ(n) }; }
         else if (/invited/.test(why)) fix = { show: true, label: 'Copy my invite link', run: () => copyInvite() };
