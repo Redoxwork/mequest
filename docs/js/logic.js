@@ -110,10 +110,11 @@
       const hash = (location.hash || '').replace('#', '');
       this.state = {
         page: 'home', menuOpen: false, filter: 'all', qSel: 0, claim: {}, step: 0, lines: {},
-        reveal: null, cardTab: 'all', openCard: null, query: '', result: '', myTab: 'progress',
+        reveal: null, cardTab: 'all', openCard: null, query: '', result: '', myTab: '',
         postTab: 'new', pKind: 'builtin', pCheck: 'HoldsGNOT', pTitle: '', pDesc: '', pPath: '', pReward: '0.5', pSlots: '20',
         testStep: 0, testRan: false, cases: null, now: Date.now(), lastSync: 0, countP: 0, heroStep: 1,
-        toast: null, busy: false, quizAnswer: '', vipMsg: '', reviews: [], ref: ref.startsWith('g1') ? ref : '',
+        toast: null, busy: false, quizAnswer: '', vipMsg: '', reviews: [],
+        nmStem: '', nmDigits: String(100 + Math.floor(Math.random() * 900)), nmAvail: {}, bal: null, learnPending: false, vipPending: false, ref: ref.startsWith('g1') ? ref : '',
         d: { stats: null, quests: [], receipts: [], top: [], me: null, learn: [], vip: [], loaded: false, error: '' }
       };
       Object.assign(this.state, this.fromHash(hash));
@@ -151,12 +152,18 @@
           Chain.api(P, 'api/stats'), Chain.api(P, 'api/quests'), Chain.api(P, 'api/receipts'), Chain.api(P, 'api/top')
         ]);
         const addr = this.me();
+        let learnPending = false, vipPending = false;
         const extra = await Promise.all([
           addr ? Chain.api(P, 'api/p/' + addr) : Promise.resolve(null),
-          Chain.api(C.learn, 'api/' + (addr || 'none')).catch(() => []),
-          Chain.api(C.vip, 'api').catch(() => [])
+          Chain.api(C.learn, 'api/' + (addr || 'none')).catch((e) => { learnPending = e.message === 'PENDING'; return []; }),
+          Chain.api(C.vip, 'api').catch((e) => { vipPending = e.message === 'PENDING'; return []; }),
+          addr ? Chain.balance(addr).catch(() => null) : Promise.resolve(null)
         ]);
-        this.setState((s) => ({ lastSync: Date.now(), d: { stats, quests, receipts, top, me: extra[0], learn: extra[1], vip: extra[2], loaded: true, error: '' } }));
+        this.setState((s) => ({ lastSync: Date.now(), bal: extra[3], learnPending: learnPending, vipPending: vipPending, d: { stats, quests, receipts, top, me: extra[0], learn: extra[1], vip: extra[2], loaded: true, error: '' } }));
+        if (addr && extra[3] !== null && extra[3] < 500000 && !this.warnedLow) {
+          this.warnedLow = true;
+          this.toast('Your wallet is low on test GNOT (' + (extra[3] / 1e6).toFixed(2) + '). Each claim needs a tiny fee.', 'warn', { label: 'Open the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') });
+        }
         if (this.state.page === 'post' && this.state.postTab === 'review') this.loadReviews();
         if (addr && this.state.ref && extra[0] && !extra[0].hasInviter && !extra[0].cards.length && this.state.ref !== addr && !this.askedRef) {
           this.askedRef = true;
@@ -175,6 +182,24 @@
       const reviews = [];
       full.forEach((q) => { if (q) q.queue.forEach((x) => reviews.push({ quest: q, who: x.who, proof: x.proof })); });
       this.setState({ reviews: reviews });
+    }
+
+    // Debounced availability check against the gno.land users registry.
+    checkName(name) {
+      if (this.state.nmAvail[name] !== undefined || this.nmPendingName === name) return;
+      this.nmPendingName = name;
+      clearTimeout(this.nmTimer);
+      this.nmTimer = setTimeout(async () => {
+        this.setState((s) => ({ nmAvail: Object.assign({}, s.nmAvail, { [name]: 'checking' }) }));
+        try {
+          const raw = await Chain.evalRaw('gno.land/r/sys/users.IsCanonicalTaken("' + name + '")');
+          const m = raw.match(/\((true|false) bool\)\s*$/);
+          this.setState((s) => ({ nmAvail: Object.assign({}, s.nmAvail, { [name]: m ? (m[1] === 'true' ? 'taken' : 'free') : 'error' }) }));
+        } catch (e) {
+          this.setState((s) => ({ nmAvail: Object.assign({}, s.nmAvail, { [name]: 'error' }) }));
+        }
+        this.nmPendingName = '';
+      }, 450);
     }
 
     async connect() {
@@ -308,10 +333,12 @@
       q1.ruleTitle = g === 'auto' ? 'The rule, in code' : g === 'partner' ? 'The code that reports you' : g === 'social' ? 'How it gets approved' : 'Who can give it';
       q1.code = qRaw ? checkCode(qRaw) : '';
       const isLearn = qRaw && qk === 'push' && qRaw.arg === C.learn;
-      q1.partnerHelp = isLearn ? 'Answer the three lessons below. When you pass lesson 3, the mqlearn realm calls MeQuest and your card is minted automatically.'
+      const learnWaiting = isLearn && S.learnPending;
+      q1.partnerHelp = learnWaiting ? 'The Learn Gno lessons live in the mqlearn realm, which is still waiting for the testnet\'s approval check. This quest opens the moment it switches on.'
+        : isLearn ? 'Answer the three lessons below. When you pass lesson 3, the mqlearn realm calls MeQuest and your card is minted automatically.'
         : qk === 'myrealm' ? 'Deploy the realm shown on the left under your own address (play.gno.land works), call Hello once, and this quest completes itself.'
         : 'Do the action on the partner app. Its realm reports you to MeQuest.';
-      q1.partnerCta = qk === 'myrealm' ? 'Open play.gno.land' : 'I did it · watch for the report';
+      q1.partnerCta = learnWaiting ? 'Waiting for mqlearn approval' : qk === 'myrealm' ? 'Open play.gno.land' : 'I did it · watch for the report';
       const statusNow = qRaw ? statusOf(qRaw) : undefined;
       const lineSet = S.lines[qRaw ? qRaw.id : 0] || [];
       let logLines = lineSet.slice(0, S.claim[qRaw && qRaw.id] === 'checking' ? S.step : lineSet.length);
@@ -331,7 +358,7 @@
         checking: statusNow === 'checking',
         claim: statusNow === 'verified',
         retry: statusNow === 'failed',
-        partner: g === 'partner' && !isLearn && !statusNow && !capped && canAct,
+        partner: g === 'partner' && (!isLearn || learnWaiting) && !statusNow && !capped && canAct,
         partnerWait: g === 'partner' && statusNow === 'waiting',
         social: g === 'social' && !statusNow && !capped && canAct,
         done: done, capped: capped && !statusNow
@@ -382,7 +409,6 @@
       const why = S.claim['why' + (qRaw && qRaw.id)] || '';
       let fix = { show: false, label: '', run: () => {} };
       const regUrl = C.explorer + '/r/sys/namereg/v0$help&func=Register';
-      if (qk === 'name' && me && !me.who.name && !statusNow) fix = { show: true, label: 'Register a username first (free)', run: () => window.open(regUrl, '_blank', 'noopener') };
       if (statusNow === 'failed') {
         if (/streak|joined yet/.test(why)) fix = { show: true, label: me && me.checkedToday ? 'Checked in today ✓ · come back tomorrow' : 'Check in today', run: () => this.tx(C.mequest, 'CheckIn', [], 0, 'Checked in ✓') };
         else if (/username/.test(why)) fix = { show: true, label: 'Register a username (free)', run: () => window.open(regUrl, '_blank', 'noopener') };
@@ -397,7 +423,7 @@
       const L = D.learn || [];
       const nextLesson = L.find((l) => !l.passed);
       const quiz = {
-        show: !!(isLearn && !done && nextLesson && addr && canAct), n: nextLesson ? nextLesson.n : 0, q: nextLesson ? nextLesson.q : '', answer: S.quizAnswer,
+        show: !!(isLearn && !learnWaiting && !done && nextLesson && addr && canAct), n: nextLesson ? nextLesson.n : 0, q: nextLesson ? nextLesson.q : '', answer: S.quizAnswer,
         set: (e) => set({ quizAnswer: e && e.target ? e.target.value : '' }),
         submit: async (e) => {
           if (e && e.preventDefault) e.preventDefault();
@@ -426,9 +452,11 @@
       });
       const counts = { progress: 0, pending: 0, done: 0, failed: 0 };
       myAll.forEach((m) => { counts[m.group]++; });
+      // open on the first tab that has something (pending > progress > done > failed)
+      const myTab = S.myTab || (['pending', 'progress', 'done', 'failed'].find((k) => counts[k] > 0 && !(k === 'progress' && counts[k] === 1 && counts.done > 0)) || 'progress');
       const myTabs = [['progress', 'In progress'], ['pending', 'Pending'], ['done', 'Done'], ['failed', 'Needs a fix']]
-        .map(([id, label]) => ({ label: label, n: counts[id], cls: tabCls(S.myTab === id), pick: () => set({ myTab: id }) }));
-      const myList = myAll.filter((m) => m.group === S.myTab).map((m, i) => {
+        .map(([id, label]) => ({ label: label, n: counts[id], cls: tabCls(myTab === id), pick: () => set({ myTab: id }) }));
+      const myList = myAll.filter((m) => m.group === myTab).map((m, i) => {
         const t = TONE[m.tone];
         return {
           title: m.title, detail: m.detail, art: m.art, chip: m.chip, chipStyle: 'background: ' + t[0] + '; color: ' + t[1],
@@ -635,7 +663,7 @@
       const VIPL = (D.vip || []).slice(0, 5).map((v) => ({ rank: v.rank, who: shortA(v.addr), msg: v.msg }));
       const canVip = me && me.best >= 2;
       const vip = {
-        status: !addr ? 'connect to sign' : canVip ? 'open to you' : 'needs a Rare card or better', placeholder: canVip ? 'Say gm to the other VIPs' : 'Earn a Rare card to unlock',
+        status: S.vipPending ? 'opens when vipbook is approved on the testnet' : !addr ? 'connect to sign' : canVip ? 'open to you' : 'needs a Rare card or better', placeholder: canVip ? 'Say gm to the other VIPs' : 'Earn a Rare card to unlock',
         msg: S.vipMsg, set: (e) => set({ vipMsg: e && e.target ? e.target.value : '' }), list: VIPL,
         submit: async (e) => {
           if (e && e.preventDefault) e.preventDefault();
@@ -644,6 +672,67 @@
           const res = await this.tx(C.vip, 'Sign', [m], 0, 'Signed the VIP guestbook ✓');
           if (res) set({ vipMsg: '' });
         }
+      };
+
+      // ---------- claim your @name ----------
+      const hasName = !!(me && me.who.name);
+      const stem = S.nmStem;
+      const reserved = /^(gno|gl|gi|atom|atone|photon|cosmos)/.test(stem);
+      const validStem = /^[a-z]{5,13}$/.test(stem) && !reserved;
+      const fullName = 'nym-' + (stem || 'yourname') + S.nmDigits;
+      const avail = validStem ? S.nmAvail[fullName] : undefined;
+      if (validStem && avail === undefined && addr && !hasName) this.checkName(fullName);
+      const NH = { ok: 'color: #166534', bad: 'color: #B91C1C', info: 'color: #4A443D', warn: 'color: #74572A' };
+      let nmHint = ['Lowercase letters only (5–13), e.g. "redox" → @nym-redox' + S.nmDigits, 'info'];
+      if (stem && stem.length < 5) nmHint = ['Needs at least 5 letters (' + stem.length + ' so far)', 'bad'];
+      else if (reserved) nmHint = ['Names can\'t start with gno, gl, gi, atom, photon or cosmos', 'bad'];
+      else if (validStem && (avail === undefined || avail === 'checking')) nmHint = ['Checking @' + fullName + '…', 'info'];
+      else if (avail === 'taken') nmHint = ['@' + fullName + ' is taken. Tap 🎲 for new digits or change the name.', 'bad'];
+      else if (avail === 'free') nmHint = ['✓ @' + fullName + ' is available', 'ok'];
+      else if (avail === 'error') nmHint = ['Couldn\'t check availability. You can still try.', 'warn'];
+      const onNameQuest = S.page === 'quest' && qk === 'name' && statusNow !== 'claimed';
+      const nameboxShow = !!addr && !hasName && (S.page === 'passport' || onNameQuest);
+      if (nameboxShow && onNameQuest) fix = { show: false, label: '', run: () => {} };
+      const namebox = {
+        show: nameboxShow, passport: nameboxShow && S.page === 'passport',
+        stem: stem, digits: S.nmDigits, hint: nmHint[0], hintStyle: 'font-size: 13px; ' + NH[nmHint[1]],
+        cta: S.busy ? 'Waiting for Adena…' : 'Claim @' + fullName,
+        setStem: (e) => {
+          const v = (e && e.target ? e.target.value : '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 13);
+          if (e && e.target && e.target.value !== v) e.target.value = v;
+          set({ nmStem: v });
+        },
+        reroll: () => set({ nmDigits: String(100 + Math.floor(Math.random() * 900)) }),
+        submit: async (e) => {
+          if (e && e.preventDefault) e.preventDefault();
+          if (!validStem) { this.toast('Pick 5–13 lowercase letters for your name first.', 'warn'); return; }
+          if (avail === 'taken') { this.toast('That name is taken. Tap 🎲 for new digits.', 'warn'); return; }
+          const res = await this.tx('gno.land/r/sys/namereg/v0', 'Register', [fullName], 0, 'You are now @' + fullName + ' ✓');
+          if (res && onNameQuest) setTimeout(() => doCheck(), 600);
+        }
+      };
+
+      // ---------- get started checklist ----------
+      const hasAdenaNow = Chain.detect();
+      const nameQ = Q.find((q) => q.kind === 'name');
+      const firstQ = Q.find((q) => q.kind === 'hold') || Q[0];
+      const OB = [
+        { title: 'Connect Adena', sub: hasAdenaNow ? 'Your wallet signs every claim' : 'Install the Adena extension on a desktop browser', done: !!addr, cta: hasAdenaNow ? 'Connect' : 'Get Adena', run: hasAdenaNow ? () => this.connect() : () => window.open('https://www.adena.app/', '_blank', 'noopener'), needs: false },
+        { title: 'Get test GNOT', sub: 'Free from the faucet · pays the tiny fees', done: S.bal !== null && S.bal >= 1e6, cta: 'Open faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener'), needs: true },
+        { title: 'Claim your @name', sub: 'Free · people see @you instead of g1…', done: hasName, cta: 'Claim name', run: nameQ ? openQ(nameQ.id) : go('passport'), needs: true },
+        { title: 'Check in today', sub: 'Starts your streak · 7 days = Rare card', done: !!(me && me.checkedToday), cta: 'Check in', run: () => this.tx(C.mequest, 'CheckIn', [], 0, 'Checked in ✓'), needs: true },
+        { title: 'Claim your first card', sub: 'Check me → claim → card reveal', done: myCards.length > 0, cta: 'Start', run: firstQ ? openQ(firstQ.id) : go('quests'), needs: true }
+      ];
+      const obDone = OB.filter((x) => x.done).length;
+      const obNext = OB.findIndex((x) => !x.done);
+      const onboard = {
+        show: obDone < OB.length, done: obDone,
+        steps: OB.map((x, i) => ({
+          title: x.title, sub: x.sub, num: x.done ? '✓' : String(i + 1), cta: x.cta, run: x.run,
+          hasAction: !x.done && (!x.needs || !!addr) && !(i === 0 && !hasAdenaNow && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)),
+          style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; ' + (x.done ? 'background: #E8F3EA; border: 1px solid #B9DCC1' : i === obNext ? 'background: linear-gradient(160deg, #F6EFE3, #FFFFFF); border: 1.5px solid #B8955A' : 'background: #FFFFFF; border: 1px solid #E3D9CB; opacity: .85'),
+          dotStyle: 'width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 13px Montserrat, sans-serif; ' + (x.done ? 'background: #15803D; color: #FFFFFF' : i === obNext ? 'background: #111111; color: #C6A66B' : 'background: #EFE8DC; color: #6B645B')
+        }))
       };
 
       // ---------- wallet / nav ----------
@@ -701,8 +790,8 @@
         statusBox: 'display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; background: ' + sb[1] + '; color: ' + sb[2],
         statusDot: 'width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: ' + sb[3], statusText: sb[0],
         doCheck: doCheck, doRetry: () => { setClaim(qRaw.id, undefined); this.setState((s) => ({ lines: Object.assign({}, s.lines, { [qRaw.id]: [] }) })); }, doClaim: doClaim,
-        doPartnerStart: () => { if (qk === 'myrealm') window.open('https://play.gno.land', '_blank', 'noopener'); else setClaim(qRaw.id, 'waiting'); },
-        fix: fix, quiz: quiz, myCode: myCode,
+        doPartnerStart: () => { if (learnWaiting) { this.toast('mqlearn is still waiting for testnet approval. Try again later.', 'info'); return; } if (qk === 'myrealm') window.open('https://play.gno.land', '_blank', 'noopener'); else setClaim(qRaw.id, 'waiting'); },
+        fix: fix, quiz: quiz, myCode: myCode, namebox: namebox, onboard: onboard,
         postLink: S.postLink || '', setPostLink: (e) => set({ postLink: e && e.target ? e.target.value : '' }),
         doSubmit: async (e) => {
           if (e && e.preventDefault) e.preventDefault();

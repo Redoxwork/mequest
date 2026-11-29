@@ -37,6 +37,11 @@
     return m ? JSON.parse('"' + m[1] + '"') : out;
   }
 
+  // Raw qeval text, e.g. '("x" string)\n(true bool)'
+  async function evalRaw(expr) {
+    return abci('vm/qeval', expr);
+  }
+
   async function balance(addr) {
     const txt = await abci('bank/balances/' + addr, '');
     const m = txt.match(/(\d+)ugnot/);
@@ -64,17 +69,28 @@
     return W.address;
   }
 
-  // Reconnect silently if the user connected before.
+  // Reconnect silently if the user connected before. Adena injects itself a
+  // moment after the page loads, so wait for it briefly first.
   async function resume() {
     try {
-      if (!detect() || localStorage.getItem('mq-connected') !== '1') return '';
+      if (localStorage.getItem('mq-connected') !== '1') return '';
+      for (let i = 0; i < 25 && !window.adena; i++) await new Promise((r) => setTimeout(r, 120));
+      if (!detect()) return '';
+      await window.adena.AddEstablish('MeQuest'); // no popup once the site is already approved
       const acc = await window.adena.GetAccount();
-      if (acc.status === 'success' && acc.data.address) {
+      if (acc.status === 'success' && acc.data && acc.data.address) {
+        if (acc.data.chainId && acc.data.chainId !== C.chainId) { try { await window.adena.SwitchNetwork(C.chainId); } catch (e) {} }
         W.address = acc.data.address; W.connected = true;
         return W.address;
       }
     } catch (e) {}
     return '';
+  }
+
+  // Forget the wallet on this browser.
+  function disconnect() {
+    W.address = ''; W.connected = false;
+    try { localStorage.removeItem('mq-connected'); } catch (e) {}
   }
 
   // Call a realm function through Adena. sendUgnot is optional.
@@ -103,5 +119,5 @@
     return res.data || {};
   }
 
-  window.Chain = { api: api, evalStr: evalStr, balance: balance, connect: connect, resume: resume, call: call, wallet: W, detect: detect, config: C };
+  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, call: call, wallet: W, detect: detect, config: C };
 })();
