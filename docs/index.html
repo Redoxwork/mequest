@@ -156,6 +156,7 @@ dl dd{overflow-wrap:anywhere}
 <p class="mono" style="margin: 0; font-size: 11px; color: #A99F8E"><span class="{{ wallet.dot }}"></span> {{ me.line }}</p>
 </div>
 </button>
+<sc-if value="{{ wallet.connected }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ signOut }}" class="mono" style="align-self: flex-end; margin-top: -8px; border: 0; background: transparent; color: #A99F8E; font-size: 11px; cursor: pointer; min-height: 28px; padding: 0 4px">Sign out ⎋</button></sc-if>
 <nav aria-label="Main menu" style="display: flex; flex-direction: column; gap: 3px">
 <sc-for list="{{ nav }}" as="n" hint-placeholder-count="9">
 <button type="button" class="{{ n.cls }}" onClick="{{ n.go }}" aria-current="{{ n.current }}">
@@ -506,6 +507,7 @@ dl dd{overflow-wrap:anywhere}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="btn btn-gold" onClick="{{ doCheckIn }}" style="flex: 1 1 140px">{{ checkInLabel }}</button><a class="btn btn-ghost" href="{{ shareUrl }}" target="_blank" rel="noopener" style="flex: 1 1 140px">Share passport on X</a></div>
 <button type="button" class="btn btn-ghost" onClick="{{ copyInvite }}" style="background: transparent; color: #C6A66B; border-color: rgba(198,166,107,.4)">{{ inviteLabel }}</button>
+<sc-if value="{{ wallet.connected }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ signOut }}" style="border: 0; background: transparent; color: #A99F8E; font: 600 13px Inter, sans-serif; cursor: pointer; min-height: 36px">Sign out of this wallet</button></sc-if>
 </div>
 <div class="panel" style="flex: 1 1 280px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 10px">
 <h2 class="h2" style="font-size: 18px">Apps can check your badges</h2>

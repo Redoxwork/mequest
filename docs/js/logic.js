@@ -128,7 +128,7 @@
       setInterval(() => this.setState((s) => ({ now: Date.now(), heroStep: s.heroStep >= 6 ? 1 : s.heroStep + 1 })), 1000);
       setInterval(() => this.load(), 12000);
       window.addEventListener('hashchange', () => { this.setState(Object.assign({ menuOpen: false }, this.fromHash(location.hash.replace('#', '')))); window.scrollTo(0, 0); });
-      Chain.resume().then(() => this.load());
+      Chain.resume().then(() => { this.load(); this.watching = Chain.watch(() => this.syncAccount()); });
       if (!Chain.detect() && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
         this.toast('View-only on phone: everything here is live, but claiming needs the Adena wallet on a desktop browser.', 'info');
       }
@@ -146,6 +146,9 @@
     me() { return Chain.wallet.address; }
 
     async load() {
+      if (this.loading) return;
+      this.loading = true;
+      try { await this.syncAccount(true); } catch (e) {}
       const P = C.mequest;
       try {
         const [stats, quests, receipts, top] = await Promise.all([
@@ -171,7 +174,36 @@
         }
       } catch (e) {
         this.setState((s) => ({ d: Object.assign({}, s.d, { error: String(e.message || e) }) }));
+      } finally {
+        this.loading = false;
       }
+    }
+
+    // Keep the site on the same account as Adena. quiet = called from load().
+    async syncAccount(quiet) {
+      if (!Chain.wallet.connected) return;
+      const now = await Chain.currentAccount();
+      if (!now || now === Chain.wallet.address) return;
+      Chain.wallet.address = now;
+      this.resetWallet();
+      this.toast('Switched to ' + now.slice(0, 5) + '…' + now.slice(-4) + ' in Adena.', 'info');
+      if (!quiet) this.load();
+    }
+
+    // Clear everything tied to the previous wallet.
+    resetWallet() {
+      this.timers.forEach(clearTimeout); this.timers = [];
+      this.warnedLow = false; this.askedRef = false;
+      this.setState((s) => ({ claim: {}, lines: {}, step: 0, reveal: null, reviews: [], quizAnswer: '', vipMsg: '', nmStem: '', nmAvail: {}, bal: null, myTab: '', cases: null, testStep: 0, d: Object.assign({}, s.d, { me: null, learn: [] }) }));
+    }
+
+    signOut() {
+      Chain.disconnect();
+      this.resetWallet();
+      this.setState({ page: 'home' });
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      this.toast('Signed out on this site. To fully revoke access, remove MeQuest under Connected sites in Adena.', 'info');
+      this.load();
     }
 
     async loadReviews() {
@@ -205,6 +237,8 @@
     async connect() {
       try {
         await Chain.connect();
+        this.resetWallet();
+        if (!this.watching) this.watching = Chain.watch(() => this.syncAccount());
         this.toast('Connected ' + shortA(this.me()) + ' on ' + C.chainId, 'ok');
         await this.load();
       } catch (e) {
@@ -738,7 +772,7 @@
       // ---------- wallet / nav ----------
       const hasAdena = Chain.detect();
       const wallet = addr
-        ? { chip: shortA(addr), dot: 'mq-dot-g', chipStyle: 'background: #E8F3EA; color: #166534', cta: '' }
+        ? { chip: shortA(addr), dot: 'mq-dot-g', chipStyle: 'background: #E8F3EA; color: #166534', cta: '', connected: true }
         : { chip: hasAdena ? 'Connect Adena' : 'View only', dot: 'mq-dot-a', chipStyle: 'background: #F3EBDD; color: #74572A', cta: hasAdena ? 'Connect Adena to play' : 'Adena (desktop) needed to claim' };
       const walletAction = addr ? go('passport') : () => this.connect();
       const meV = {
@@ -779,7 +813,7 @@
         pg: pg, nav: nav, menuOpen: S.menuOpen, menuLabel: S.menuOpen ? 'Close menu' : 'Open menu', toggleMenu: () => set({ menuOpen: !S.menuOpen }),
         goHome: go('home'), goQuests: go('quests'), goCases: go('cases'), goLearn: go('learn'), goCollection: go('collection'), goPost: go('post'), goPassport: go('passport'),
         art: { name: ART('name'), realm: ART('realm'), builder: ART('builder'), explorer: ART('explorer'), champ: ART('champ'), recruit: ART('recruit'), week: ART('week') },
-        wallet: wallet, walletAction: walletAction, me: meV, toast: toast, needWallet: !addr,
+        wallet: wallet, walletAction: walletAction, signOut: () => this.signOut(), me: meV, toast: toast, needWallet: !addr,
         realmPath: C.mequest, questCount: liveQ.length, noQuests: quests.length === 0, emptyQuests: D.loaded ? 'No open quests in this filter yet.' : 'Loading quests from the realm…',
         countdown: dd + 'd ' + hh + 'h', clock: clock, syncAgo: syncS < 0 ? 'loading…' : syncS < 2 ? 'just now' : syncS + 's ago',
         myRank: myRank, ownedCount: ownedCount, claimsToday: today,

@@ -87,6 +87,27 @@
     return '';
   }
 
+  // Which account is Adena on right now? '' if locked/unknown. Never opens a popup.
+  async function currentAccount() {
+    try {
+      if (!detect()) return '';
+      const acc = await window.adena.GetAccount();
+      return acc && acc.status === 'success' && acc.data ? acc.data.address || '' : '';
+    } catch (e) { return ''; }
+  }
+
+  // Call cb when the user switches account or network inside Adena.
+  function watch(cb) {
+    try {
+      if (detect() && typeof window.adena.On === 'function') {
+        window.adena.On('changedAccount', () => cb('account'));
+        window.adena.On('changedNetwork', () => cb('network'));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   // Forget the wallet on this browser.
   function disconnect() {
     W.address = ''; W.connected = false;
@@ -119,5 +140,5 @@
     return res.data || {};
   }
 
-  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, call: call, wallet: W, detect: detect, config: C };
+  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, currentAccount: currentAccount, watch: watch, call: call, wallet: W, detect: detect, config: C };
 })();
