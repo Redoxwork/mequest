@@ -140,5 +140,26 @@
     return res.data || {};
   }
 
-  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, currentAccount: currentAccount, watch: watch, call: call, wallet: W, detect: detect, config: C };
+  // Deploy a small package through Adena (no Playground needed).
+  async function deploy(path, files) {
+    if (!W.connected) await connect();
+    const name = path.split('/').pop();
+    const res = await window.adena.DoContract({
+      messages: [{
+        type: '/vm.m_addpkg',
+        value: {
+          creator: W.address,
+          deposit: '',
+          package: { name: name, path: path, files: files }
+        }
+      }],
+      gasFee: 10000000,
+      gasWanted: 50000000,
+      memo: 'MeQuest'
+    });
+    if (res.status !== 'success') throw new Error(res.message || 'Deploy failed');
+    return res.data || {};
+  }
+
+  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, currentAccount: currentAccount, watch: watch, call: call, deploy: deploy, wallet: W, detect: detect, config: C };
 })();

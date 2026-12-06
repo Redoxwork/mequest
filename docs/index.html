@@ -338,6 +338,11 @@ dl dd{overflow-wrap:anywhere}
 <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #4A443D">{{ q1.partnerHelp }}</p>
 <button type="button" class="btn btn-dark" onClick="{{ doPartnerStart }}" style="min-height: 54px">{{ q1.partnerCta }}</button>
 </sc-if>
+<sc-if value="{{ act.myRealm }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="btn btn-ghost" onClick="{{ doDeployHello }}" style="min-height: 48px">or 1 · Deploy it directly with Adena</button>
+<button type="button" class="btn btn-gold" onClick="{{ doCallHello }}" style="min-height: 54px">2 · Call Hello on my realm</button>
+<p class="mono muted" style="margin: 0; font-size: 11px; overflow-wrap: anywhere">{{ helloPath }}</p>
+</sc-if>
 <sc-if value="{{ act.partnerWait }}" hint-placeholder-val="{{ false }}">
 <p style="margin: 0; font-size: 13px; color: #6D28D9">Watching the chain · this page refreshes by itself.</p>
 </sc-if>

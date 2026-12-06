@@ -371,9 +371,9 @@
       const learnWaiting = isLearn && S.learnPending;
       q1.partnerHelp = learnWaiting ? 'The Learn Gno lessons live in the mqlearn realm, which is still waiting for the testnet\'s approval check. This quest opens the moment it switches on.'
         : isLearn ? 'Answer the three lessons below. When you pass lesson 3, the mqlearn realm calls MeQuest and your card is minted automatically.'
-        : qk === 'myrealm' ? 'Deploy the realm shown on the left under your own address (play.gno.land works), call Hello once, and this quest completes itself.'
+        : qk === 'myrealm' ? 'Step 1: deploy the realm shown on the left at gno.land/r/<your address>/hello (play.gno.land works). Step 2: once the testnet enables it, tap Call Hello. Your realm calls MeQuest and the card mints itself.'
         : 'Do the action on the partner app. Its realm reports you to MeQuest.';
-      q1.partnerCta = learnWaiting ? 'Waiting for mqlearn approval' : qk === 'myrealm' ? 'Open play.gno.land' : 'I did it · watch for the report';
+      q1.partnerCta = learnWaiting ? 'Waiting for mqlearn approval' : qk === 'myrealm' ? '1 · Deploy it on play.gno.land' : 'I did it · watch for the report';
       const statusNow = qRaw ? statusOf(qRaw) : undefined;
       const lineSet = S.lines[qRaw ? qRaw.id : 0] || [];
       let logLines = lineSet.slice(0, S.claim[qRaw && qRaw.id] === 'checking' ? S.step : lineSet.length);
@@ -395,6 +395,7 @@
         retry: statusNow === 'failed',
         partner: g === 'partner' && (!isLearn || learnWaiting) && !statusNow && !capped && canAct,
         partnerWait: g === 'partner' && statusNow === 'waiting',
+        myRealm: qk === 'myrealm' && !statusNow && !capped && canAct,
         social: g === 'social' && !statusNow && !capped && canAct,
         done: done, capped: capped && !statusNow
       };
@@ -825,6 +826,19 @@
         statusBox: 'display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; background: ' + sb[1] + '; color: ' + sb[2],
         statusDot: 'width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: ' + sb[3], statusText: sb[0],
         doCheck: doCheck, doRetry: () => { setClaim(qRaw.id, undefined); this.setState((s) => ({ lines: Object.assign({}, s.lines, { [qRaw.id]: [] }) })); }, doClaim: doClaim,
+        helloPath: addr ? 'gno.land/r/' + addr + '/hello' : 'gno.land/r/<your address>/hello',
+        doDeployHello: async () => {
+          if (!this.me()) await this.connect();
+          const w = this.me(); if (!w) return;
+          const path = 'gno.land/r/' + w + '/hello';
+          const body = '// Package hello is my first realm on gno.land. Calling Hello proves to\n// MeQuest that I deployed a realm under my own address (quest #' + qRaw.id + ').\npackage hello\n\nimport "' + C.mequest + '"\n\nvar calls int\n\n// Hello reports this realm to MeQuest. Call it once from your own wallet.\nfunc Hello(cur realm) {\n\tcalls++\n\tmequest.ProveRealm(cross(cur), ' + qRaw.id + ')\n}\n\nfunc Render(_ string) string {\n\treturn "# Hello from my first realm\\n\\nThis realm proves to MeQuest that its owner deploys real code on gno.land.\\n"\n}\n';
+          const mod = 'module = "' + path + '"\ngno = "0.9"\n';
+          this.setState({ busy: true }); this.toast('Approve the deploy in Adena…', 'info');
+          try { await Chain.deploy(path, [{ name: 'gnomod.toml', body: mod }, { name: 'hello.gno', body: body }]); this.toast('Deployed ✓ The testnet enables new realms in about a minute, then tap Call Hello.', 'ok'); }
+          catch (e) { this.toast(e.message || 'Deploy failed', 'err'); }
+          finally { this.setState({ busy: false }); }
+        },
+        doCallHello: async () => { const a = this.me(); if (!a) { await this.connect(); } const w = this.me(); if (!w) return; await this.tx('gno.land/r/' + w + '/hello', 'Hello', [], 0, 'Your realm called MeQuest · card minted ✓'); },
         doPartnerStart: () => { if (learnWaiting) { this.toast('mqlearn is still waiting for testnet approval. Try again later.', 'info'); return; } if (qk === 'myrealm') window.open('https://play.gno.land', '_blank', 'noopener'); else setClaim(qRaw.id, 'waiting'); },
         fix: fix, quiz: quiz, myCode: myCode, namebox: namebox, onboard: onboard,
         postLink: S.postLink || '', setPostLink: (e) => set({ postLink: e && e.target ? e.target.value : '' }),
