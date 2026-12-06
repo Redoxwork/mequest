@@ -149,15 +149,16 @@
         type: '/vm.m_addpkg',
         value: {
           creator: W.address,
-          deposit: '',
-          package: { name: name, path: path, files: files }
+          package: { name: name, path: path, files: files },
+          send: '',
+          max_deposit: ''
         }
       }],
       gasFee: 10000000,
       gasWanted: 50000000,
       memo: 'MeQuest'
     });
-    if (res.status !== 'success') throw new Error(res.message || 'Deploy failed');
+    if (res.status !== 'success') throw new Error((res.message || 'Deploy failed') + (res.data ? ' · ' + JSON.stringify(res.data).slice(0, 200) : ''));
     return res.data || {};
   }
 
