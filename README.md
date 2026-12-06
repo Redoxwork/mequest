@@ -6,9 +6,22 @@ MeQuest is a quest board on [gno.land](https://gno.land). Every quest is checked
 
 - **Live site:** https://redoxwork.github.io/mequest/
 - **Realm:** [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://onyx.testnets.gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) on the **onyx-1** testnet
+- **Demo video:** _coming soon_
 - Built for the **Gnome Tavern** hackathon. It's testnet only, so GNOT here has no real value.
 
 ---
+
+## Live on onyx-1
+
+| Realm | Path | What it does |
+|---|---|---|
+| MeQuest core | [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://onyx.testnets.gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) | quests, locked pools, checks, cards, receipts |
+| Learn Gno | [`gno.land/r/g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7/mqlearn2`](https://onyx.testnets.gno.land/r/g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7/mqlearn2) | 3-lesson quiz; passing lesson 3 completes quest #18 by calling MeQuest |
+| VIP guestbook | [`gno.land/r/g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7/vipbook2`](https://onyx.testnets.gno.land/r/g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7/vipbook2) | only wallets with a Rare card or better can sign |
+
+`mqlearn2` and `vipbook2` sit under a separate deploy address on purpose: they act like any outside partner realm would. MeQuest only trusts the exact realm path written into the quest.
+
+**Testnet note.** On onyx-1 every new package starts inert until the package approval service checks it. The first `mqlearn` and `vipbook` were deployed while `mequest` itself was still waiting, so they were never picked up. They were redeployed as `mqlearn2` and `vipbook2` once `mequest` was live, and passed in about a minute. Quests #8 and #15 point at the old path, so the site hides them; #18 and #19 replace them.
 
 ## Why
 
@@ -35,7 +48,7 @@ The rule is public, so anyone can read exactly why a wallet got paid or didn't.
 ### Five ways a quest gets verified
 
 - **Auto-verified:** MeQuest runs a built-in check: `hold`, `name`, `card` (quest chains), `checkin` (streaks), `early` (first N wallets), `invites`, `projects`, `cards`, `posted`.
-- **Partner realm (push):** a partner realm calls `mequest.Complete(cross(cur), id, user)`. Only that exact realm path is accepted. `mqlearn` is the live example.
+- **Partner realm (push):** a partner realm calls `mequest.Complete(cross(cur), id, user)`. Only that exact realm path is accepted. `mqlearn2` is the live example.
 - **Your own realm:** `ProveRealm` only accepts calls from a realm under `gno.land/r/<your address>/`, which proves you deployed it.
 - **Social:** the player submits a post link with their code, and the project approves or rejects it with `Review`.
 - **Grant:** given by the quest funder, for example to the season's top 3.
@@ -71,15 +84,16 @@ if !mequest.HasRarity(caller, mequest.Rare) {
 }
 ```
 
-`vipbook` is a guestbook that does exactly this.
+`vipbook2` is a guestbook that does exactly this.
 
 ## Repo layout
 
 ```
 realms/
   mequest/    core realm: quests, escrow pools, checks, cards, receipts, JSON views
-  mqlearn/    "Learn Gno" quiz; passing lesson 3 completes a MeQuest quest (push model)
-  vipbook/    guestbook only Rare+ card holders can sign (gating demo)
+  mqlearn2/   "Learn Gno" quiz; passing lesson 3 completes a MeQuest quest (push model), live
+  vipbook2/   guestbook only Rare+ card holders can sign (gating demo), live
+  mqlearn/, vipbook/   first versions (same code), never enabled on onyx-1
 docs/         the website (static; served by GitHub Pages)
 scripts/
   seed.sh     posts the Season 1 starter set (17 quests) with gnokey
@@ -114,7 +128,7 @@ Local chain with the realms loaded:
 
 ```sh
 cd realms
-gnodev local -paths gno.land/r/<addr>/mequest,gno.land/r/<addr>/mqlearn,gno.land/r/<addr>/vipbook
+gnodev local -paths gno.land/r/<addr>/mequest,gno.land/r/<addr>/mqlearn2,gno.land/r/<addr>/vipbook2
 ```
 
 Seed the starter quests:
