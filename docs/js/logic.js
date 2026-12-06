@@ -283,7 +283,8 @@
       const myDisp = me ? disp(me.who) : (addr ? shortA(addr) : 'Guest');
 
       // ---------- quests ----------
-      const Q = D.quests;
+      const HIDE = C.hide || [];
+      const Q = D.quests.filter((q) => HIDE.indexOf(q.id) < 0);
       const openQ = (id) => () => { this.timers.forEach(clearTimeout); this.timers = []; this.setState({ page: 'quest', qSel: id, step: 0, menuOpen: false, quizAnswer: '' }); try { history.replaceState(null, '', '#quest-' + id); window.scrollTo(0, 0); } catch (e) {} };
       const statusOf = (q) => ownedQuest[q.id] ? 'claimed' : pendingSet[q.id] ? 'pending' : S.claim[q.id];
       const ST = {

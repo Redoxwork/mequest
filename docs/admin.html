@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MeQuest admin</title>
+<link rel="icon" href="art/emblem.png">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#FAF8F4;color:#111}
+main{max-width:640px;margin:40px auto;padding:0 18px;display:flex;flex-direction:column;gap:16px}
+h1{font:800 28px Montserrat,Inter,sans-serif;margin:0}
+.card{background:#fff;border:1px solid #E3D8C7;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:17px}
+.muted{color:#5F584F;font-size:14px;line-height:1.5;margin:0}
+code{font:13px 'JetBrains Mono',monospace;background:#F4EEE4;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:0;background:#111;color:#fff;font:700 15px Inter,sans-serif;cursor:pointer;align-self:flex-start}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.gold{background:#C6A66B;color:#111}
+.out{font:13px 'JetBrains Mono',monospace;white-space:pre-wrap;margin:0}
+.ok{color:#166534}.err{color:#B91C1C}
+</style>
+</head>
+<body>
+<main>
+<h1>MeQuest admin</h1>
+<p class="muted">Admin-only actions, signed by your Adena wallet. Only the MeQuest admin address can run these.</p>
+
+<div class="card">
+<h2>Wallet</h2>
+<p class="muted" id="who">Not connected.</p>
+<button class="gold" id="connect">Connect Adena</button>
+</div>
+
+<div class="card">
+<h2>1. Approve the deploy key as a project</h2>
+<p class="muted">Lets <code>g19wtfy…xmy7</code> (the key that deployed mqlearn2 and vipbook2) post the Epic "Finish the starter path" quest.</p>
+<p class="muted">Calls <code>mequest.ApproveProject(g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7, true)</code></p>
+<button id="approve" disabled>Approve project</button>
+<p class="out" id="approveOut"></p>
+</div>
+
+<div class="card">
+<h2>2. Link Learn Gno lesson 3 to quest #18</h2>
+<p class="muted">Passing lesson 3 on mqlearn2 will then mint the "Pass the Learn Gno lessons" card automatically.</p>
+<p class="muted">Calls <code>mqlearn2.LinkQuest(3, 18)</code></p>
+<button id="link" disabled>Link lesson 3 → quest 18</button>
+<p class="out" id="linkOut"></p>
+</div>
+</main>
+<script src="config.js"></script>
+<script src="js/chain.js"></script>
+<script>
+(function () {
+  var C = window.MQ_CONFIG, ADMIN = 'g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l', KEY = 'g19wtfynq85kjx3uum4emfryvn3w87m0yw3kxmy7';
+  var $ = function (id) { return document.getElementById(id); };
+  function show(addr) {
+    var isAdmin = addr === ADMIN;
+    $('who').textContent = addr ? (addr + (isAdmin ? '  ✓ admin' : '  ✗ not the admin wallet, switch account in Adena')) : 'Not connected.';
+    $('approve').disabled = !isAdmin; $('link').disabled = !isAdmin;
+  }
+  $('connect').onclick = async function () {
+    try { if (!Chain.detect()) { $('who').textContent = 'Adena not found. Install it, then reload.'; return; } await Chain.connect(); show(Chain.wallet.address); }
+    catch (e) { $('who').textContent = 'Could not connect: ' + e.message; }
+  };
+  function run(btn, out, pkg, fn, args, done) {
+    $(btn).onclick = async function () {
+      $(btn).disabled = true; $(out).className = 'out'; $(out).textContent = 'Waiting for Adena…';
+      try { await Chain.call(pkg, fn, args); $(out).className = 'out ok'; $(out).textContent = done; }
+      catch (e) { $(out).className = 'out err'; $(out).textContent = 'Failed: ' + e.message; $(btn).disabled = false; }
+    };
+  }
+  run('approve', 'approveOut', C.mequest, 'ApproveProject', [KEY, 'true'], 'Done ✓ deploy key approved as a project.');
+  run('link', 'linkOut', C.learn, 'LinkQuest', ['3', '18'], 'Done ✓ lesson 3 now completes quest #18.');
+  Chain.resume().then(function () { if (Chain.wallet.connected) show(Chain.wallet.address); }).catch(function () {});
+})();
+</script>
+</body>
+</html>
