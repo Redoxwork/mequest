@@ -6,12 +6,23 @@
   const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
   const unb64 = (s) => decodeURIComponent(escape(atob(s || '')));
 
+  // The testnet RPC sometimes answers 502 (no CORS header, so fetch throws).
+  // Retry a few times before giving up.
+  async function post(body) {
+    let err;
+    for (let i = 0; i < 12; i++) {
+      try {
+        const res = await fetch(C.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body });
+        if (res.ok) return res;
+        err = new Error('RPC ' + res.status);
+      } catch (e) { err = e; }
+      await new Promise((r) => setTimeout(r, Math.min(2000, 300 * (i + 1))));
+    }
+    throw err;
+  }
+
   async function abci(path, data) {
-    const res = await fetch(C.rpc, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: path, data: b64(data) } })
-    });
+    const res = await post(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: path, data: b64(data) } }));
     const j = await res.json();
     const r = j.result && j.result.response && j.result.response.ResponseBase;
     if (!r) throw new Error('bad RPC response');
