@@ -6,7 +6,7 @@ MeQuest is a quest board on [gno.land](https://gno.land). Every quest is checked
 
 - **Live site:** https://redoxwork.github.io/mequest/
 - **Realm:** [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://onyx.testnets.gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) on the **onyx-1** testnet
-- **Demo video:** _coming soon_
+- **Demo video:** https://youtu.be/Y5sC4H0lA2M (2 min walkthrough)
 - Built for the **Gnome Tavern** hackathon. It's testnet only, so GNOT here has no real value.
 
 ---
