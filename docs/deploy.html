@@ -116,13 +116,15 @@ a{color:#74572A}
     state.d2 = await exists(P.mqlearn.path);
     state.d3 = await exists(P.vipbook.path);
     state.n = state.d1 ? await questCount() : -1;
-    mark(1, state.d1, state.d1 ? 'live ✓' : 'not deployed');
+    var sent1 = false; try { sent1 = localStorage.getItem('mq-sent-mequest') === '1'; } catch (e) {}
+    mark(1, state.d1, state.d1 ? 'live ✓' : sent1 ? 'sent · in GPAS review' : 'not deployed');
+    if (!state.d1 && sent1) { $('o1').className = 'out'; $('o1').innerHTML = 'Sent ✓ Now waiting for Gno.land\'s package review (GPAS). Check <a href="https://gpas.gno.land/?path=' + P.mequest.path + '" target="_blank" rel="noopener">its status</a>. Steps 2 to 5 unlock when it\'s live. Don\'t deploy again.'; }
     mark(2, state.d2, state.d2 ? 'live ✓' : 'not deployed');
     mark(3, state.d3, state.d3 ? 'live ✓' : 'not deployed');
     mark(4, state.n >= 17, state.n >= 17 ? state.n + ' quests ✓' : state.n > 0 ? state.n + ' quests' : 'none yet');
     if (!$('s5').dataset.done) mark(5, false, 'after step 4');
     var admin = me === ADMIN;
-    $('b1').disabled = !admin || state.d1;
+    $('b1').disabled = !admin || state.d1 || sent1;
     $('b2').disabled = !admin || !state.d1 || state.d2;
     $('b3').disabled = !admin || !state.d1 || state.d3;
     $('b4').disabled = !admin || !state.d1 || !state.d2 || state.n !== 0;
@@ -147,10 +149,10 @@ a{color:#74572A}
       $('b' + n).disabled = true; $('o' + n).className = 'out'; $('o' + n).textContent = 'Waiting for Adena…';
       try { await fn(); $('o' + n).className = 'out ok'; $('o' + n).textContent = okMsg; if (n === 5) { $('s5').dataset.done = '1'; mark(5, true, 'linked ✓'); } }
       catch (e) { $('o' + n).className = 'out err'; $('o' + n).textContent = 'Failed: ' + e.message; }
-      setTimeout(showWallet, 2500);
+      setTimeout(showWallet, 2500); setInterval(refresh, 60000);
     };
   }
-  step(1, function () { return Chain.deploy(P.mequest.path, P.mequest.files, { gasWanted: 80000000, gasFee: 160000, maxDeposit: '8000000ugnot' }); }, 'Deployed ✓ mequest is on mainnet.');
+  step(1, function () { return Chain.deploy(P.mequest.path, P.mequest.files, { gasWanted: 80000000, gasFee: 160000, maxDeposit: '8000000ugnot' }).then(function (r) { try { localStorage.setItem('mq-sent-mequest', '1'); } catch (e) {} return r; }); }, 'Sent ✓ Waiting for Gno.land package review (GPAS), usually about an hour.');
   step(2, function () { return Chain.deploy(P.mqlearn.path, P.mqlearn.files, { gasWanted: 30000000, gasFee: 60000, maxDeposit: '1500000ugnot' }); }, 'Deployed ✓ mqlearn is on mainnet.');
   step(3, function () { return Chain.deploy(P.vipbook.path, P.vipbook.files, { gasWanted: 30000000, gasFee: 60000, maxDeposit: '1000000ugnot' }); }, 'Deployed ✓ vipbook is on mainnet.');
   step(4, function () {
