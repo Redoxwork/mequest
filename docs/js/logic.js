@@ -23,7 +23,7 @@
   // The 17-card Season 1 set (8 Common / 5 Rare / 3 Epic / 1 Legendary).
   const CAT = [
     ['wallet', 'Wallet Ready', 'Common', 'Hold any GNOT', 'Make a Gno wallet with Adena. This is where your GNOT and cards live.'],
-    ['faucet', 'Faucet Fan', 'Common', 'Hold at least 1 GNOT', 'Grab free test GNOT from the faucet so you can pay tiny fees on testnet.'],
+    ['faucet', 'Faucet Fan', 'Common', 'Hold at least 1 GNOT', (window.MQ_CONFIG.test ? 'Grab free test GNOT from the faucet so you can pay tiny fees on testnet.' : 'Keep 1 GNOT or more so you can pay fees and storage on Gno.land.')],
     ['checkin', 'First Check-in', 'Common', 'Do your first daily check-in', 'Check in once. Come back tomorrow to start a streak.'],
     ['guest', 'Guestbook Signer', 'Common', 'Pass the 3 Learn Gno lessons', 'Answer three lessons on the mqlearn realm. It reports you to MeQuest by itself.'],
     ['butterfly', 'Social Butterfly', 'Common', 'Finish a social quest', 'Post with your MeQuest code. Paid after the project approves.'],
@@ -165,7 +165,8 @@
         this.setState((s) => ({ lastSync: Date.now(), bal: extra[3], learnPending: learnPending, vipPending: vipPending, d: { stats, quests, receipts, top, me: extra[0], learn: extra[1], vip: extra[2], loaded: true, error: '' } }));
         if (addr && extra[3] !== null && extra[3] < 500000 && !this.warnedLow) {
           this.warnedLow = true;
-          this.toast('Your wallet is low on test GNOT (' + (extra[3] / 1e6).toFixed(2) + '). Each claim needs a tiny fee.', 'warn', { label: 'Open the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') });
+          if (C.test) this.toast('Your wallet is low on test GNOT (' + (extra[3] / 1e6).toFixed(2) + '). Each claim needs a tiny fee.', 'warn', { label: 'Open the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') });
+          else this.toast('Your wallet has ' + (extra[3] / 1e6).toFixed(2) + ' GNOT. A claim needs about 0.4 GNOT for the fee and storage deposit.', 'warn');
         }
         if (this.state.page === 'post' && this.state.postTab === 'review') this.loadReviews();
         if (addr && this.state.ref && extra[0] && !extra[0].hasInviter && !extra[0].cards.length && this.state.ref !== addr && !this.askedRef) {
@@ -369,9 +370,9 @@
       q1.code = qRaw ? checkCode(qRaw) : '';
       const isLearn = qRaw && qk === 'push' && qRaw.arg === C.learn;
       const learnWaiting = isLearn && S.learnPending;
-      q1.partnerHelp = learnWaiting ? 'The Learn Gno lessons live in the mqlearn realm, which is still waiting for the testnet\'s approval check. This quest opens the moment it switches on.'
+      q1.partnerHelp = learnWaiting ? 'The Learn Gno lessons live in the mqlearn realm, which is still waiting for Gno.land\'s approval check. This quest opens the moment it switches on.'
         : isLearn ? 'Answer the three lessons below. When you pass lesson 3, the mqlearn realm calls MeQuest and your card is minted automatically.'
-        : qk === 'myrealm' ? 'Step 1: deploy the realm shown on the left at gno.land/r/<your address>/hello (play.gno.land works). Step 2: once the testnet enables it, tap Call Hello. Your realm calls MeQuest and the card mints itself.'
+        : qk === 'myrealm' ? 'Step 1: deploy the realm shown on the left at gno.land/r/<your address>/hello (play.gno.land works). Step 2: once it is live, tap Call Hello. Your realm calls MeQuest and the card mints itself.'
         : 'Do the action on the partner app. Its realm reports you to MeQuest.';
       q1.partnerCta = learnWaiting ? 'Waiting for mqlearn approval' : qk === 'myrealm' ? '1 · Deploy it on play.gno.land' : 'I did it · watch for the report';
       const statusNow = qRaw ? statusOf(qRaw) : undefined;
@@ -448,7 +449,7 @@
       if (statusNow === 'failed') {
         if (/streak|joined yet/.test(why)) fix = { show: true, label: me && me.checkedToday ? 'Checked in today ✓ · come back tomorrow' : 'Check in today', run: () => this.tx(C.mequest, 'CheckIn', [], 0, 'Checked in ✓') };
         else if (/username/.test(why)) fix = { show: true, label: 'Register a username (free)', run: () => window.open(regUrl, '_blank', 'noopener') };
-        else if (/hold at least/.test(why)) fix = { show: true, label: 'Get test GNOT from the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') };
+        else if (/hold at least/.test(why) && C.test) fix = { show: true, label: 'Get test GNOT from the faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener') };
         else if (/quest #(\d+) first/.test(why)) { const n = +why.match(/quest #(\d+) first/)[1]; fix = { show: true, label: 'Go to quest #' + n, run: openQ(n) }; }
         else if (/invited/.test(why)) fix = { show: true, label: 'Copy my invite link', run: () => copyInvite() };
         else if (/post a funded/.test(why)) fix = { show: true, label: 'Post a quest', run: go('post') };
@@ -599,7 +600,7 @@
       const heroLines = HERO.slice(0, Math.min(S.heroStep, HERO.length)).map((l) => ({ text: l[0], style: 'color: ' + l[1] + '; white-space: pre' }));
       const RC = { Common: '#57534E', Rare: '#1D4ED8', Epic: '#6D28D9', Legendary: '#8A6A2F' };
       let fb = rec.filter((r) => r.ok).slice(0, 10).map((r) => ({ who: disp(r.who), what: r.title, gnot: gnot(r.paid), rarity: RN[r.rarity] }));
-      if (!fb.length) fb = [{ who: 'MeQuest', what: 'is live on onyx-1 · be the first claim', gnot: '0', rarity: 'Common' }];
+      if (!fb.length) fb = [{ who: 'MeQuest', what: 'is live on ' + C.short + ' · be the first claim', gnot: '0', rarity: 'Common' }];
       while (fb.length < 6) fb = fb.concat(fb);
       const feed = fb.concat(fb).map((f) => ({ who: f.who, what: f.what, gnot: f.gnot, rarity: f.rarity, rarStyle: 'color: ' + RC[f.rarity] + '; border: 1px solid ' + RC[f.rarity] + '55' }));
 
@@ -699,7 +700,7 @@
       const VIPL = (D.vip || []).slice(0, 5).map((v) => ({ rank: v.rank, who: shortA(v.addr), msg: v.msg }));
       const canVip = me && me.best >= 2;
       const vip = {
-        status: S.vipPending ? 'opens when vipbook is approved on the testnet' : !addr ? 'connect to sign' : canVip ? 'open to you' : 'needs a Rare card or better', placeholder: canVip ? 'Say gm to the other VIPs' : 'Earn a Rare card to unlock',
+        status: S.vipPending ? 'opens when vipbook is approved on ' + C.short : !addr ? 'connect to sign' : canVip ? 'open to you' : 'needs a Rare card or better', placeholder: canVip ? 'Say gm to the other VIPs' : 'Earn a Rare card to unlock',
         msg: S.vipMsg, set: (e) => set({ vipMsg: e && e.target ? e.target.value : '' }), list: VIPL,
         submit: async (e) => {
           if (e && e.preventDefault) e.preventDefault();
@@ -754,7 +755,8 @@
       const firstQ = Q.find((q) => q.kind === 'hold') || Q[0];
       const OB = [
         { title: 'Connect Adena', sub: hasAdenaNow ? 'Your wallet signs every claim' : 'Install the Adena extension on a desktop browser', done: !!addr, cta: hasAdenaNow ? 'Connect' : 'Get Adena', run: hasAdenaNow ? () => this.connect() : () => window.open('https://www.adena.app/', '_blank', 'noopener'), needs: false },
-        { title: 'Get test GNOT', sub: 'Free from the faucet · pays the tiny fees', done: S.bal !== null && S.bal >= 1e6, cta: 'Open faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener'), needs: true },
+        C.test ? { title: 'Get test GNOT', sub: 'Free from the faucet · pays the tiny fees', done: S.bal !== null && S.bal >= 1e6, cta: 'Open faucet', run: () => window.open('https://faucet.gno.land', '_blank', 'noopener'), needs: true }
+          : { title: 'Have 1 GNOT', sub: 'Pays fees + storage on mainnet · about 0.4 per claim', done: S.bal !== null && S.bal >= 1e6, cta: 'Check balance', run: go('passport'), needs: true },
         { title: 'Claim your @name', sub: 'Free · people see @you instead of g1…', done: hasName, cta: 'Claim name', run: nameQ ? openQ(nameQ.id) : go('passport'), needs: true },
         { title: 'Check in today', sub: 'Starts your streak · 7 days = Rare card', done: !!(me && me.checkedToday), cta: 'Check in', run: () => this.tx(C.mequest, 'CheckIn', [], 0, 'Checked in ✓'), needs: true },
         { title: 'Claim your first card', sub: 'Check me → claim → card reveal', done: myCards.length > 0, cta: 'Start', run: firstQ ? openQ(firstQ.id) : go('quests'), needs: true }
@@ -805,7 +807,7 @@
       const TOAST = { info: ['#111111', '#FAF8F4'], ok: ['#E8F3EA', '#166534'], warn: ['#F3EBDD', '#74572A'], err: ['#FDECEC', '#B91C1C'] };
       const tt = S.toast ? TOAST[S.toast.tone] || TOAST.info : TOAST.info;
       const toast = {
-        show: !!S.toast || !!D.error, text: S.toast ? S.toast.text : D.error === 'PENDING' ? 'MeQuest is deployed on onyx-1 and waiting for the testnet\'s approval check. Quests appear here the moment it switches on.' : 'Can\'t reach the onyx-1 testnet right now (' + D.error + '). Retrying…',
+        show: !!S.toast || !!D.error, text: S.toast ? S.toast.text : D.error === 'PENDING' ? 'MeQuest is deployed on ' + C.short + ' and waiting for the approval check. Quests appear here the moment it switches on.' : 'Can\'t reach the ' + C.label + ' right now (' + D.error + '). Retrying…',
         style: 'display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; background: ' + (S.toast ? tt[0] : D.error === 'PENDING' ? '#F3EBDD' : '#FDECEC') + '; color: ' + (S.toast ? tt[1] : D.error === 'PENDING' ? '#74572A' : '#B91C1C'),
         hasAction: !!(S.toast && S.toast.action), actionLabel: S.toast && S.toast.action ? S.toast.action.label : '',
         action: () => { const a = S.toast && S.toast.action; set({ toast: null }); if (a) a.run(); }, close: () => set({ toast: null })
@@ -817,7 +819,7 @@
         art: { name: ART('name'), realm: ART('realm'), builder: ART('builder'), explorer: ART('explorer'), champ: ART('champ'), recruit: ART('recruit'), week: ART('week') },
         wallet: wallet, walletAction: walletAction, signOut: () => this.signOut(), me: meV, toast: toast, needWallet: !addr,
         realmPath: C.mequest, questCount: liveQ.length, noQuests: quests.length === 0, emptyQuests: D.loaded ? 'No open quests in this filter yet.' : 'Loading quests from the realm…',
-        countdown: dd + 'd ' + hh + 'h', clock: clock, syncAgo: syncS < 0 ? 'loading…' : syncS < 2 ? 'just now' : syncS + 's ago',
+        countdown: dd + 'd ' + hh + 'h', netChip: 'live on the ' + C.label, netFoot: C.test ? 'testnet only · GNOT here has no real value' : 'live on Gno.land mainnet · claims pay small GNOT fees and storage', clock: clock, syncAgo: syncS < 0 ? 'loading…' : syncS < 2 ? 'just now' : syncS + 's ago',
         myRank: myRank, ownedCount: ownedCount, claimsToday: today,
         capBar: 'width: ' + (today * 10) + '%; background: ' + (today >= 8 ? 'linear-gradient(90deg, #D9A441, #C2410C)' : 'linear-gradient(90deg, #C6A66B, #A7834A)'),
         stats: stats, heroLines: heroLines, feed: feed, featured: featured, learnDone: learnDone,
@@ -834,12 +836,12 @@
           const body = '// Package hello is my first realm on gno.land. Calling Hello proves to\n// MeQuest that I deployed a realm under my own address (quest #' + qRaw.id + ').\npackage hello\n\nimport "' + C.mequest + '"\n\nvar calls int\n\n// Hello reports this realm to MeQuest. Call it once from your own wallet.\nfunc Hello(cur realm) {\n\tcalls++\n\tmequest.ProveRealm(cross(cur), ' + qRaw.id + ')\n}\n\nfunc Render(_ string) string {\n\treturn "# Hello from my first realm\\n\\nThis realm proves to MeQuest that its owner deploys real code on gno.land.\\n"\n}\n';
           const mod = 'module = "' + path + '"\ngno = "0.9"\n';
           this.setState({ busy: true }); this.toast('Approve the deploy in Adena…', 'info');
-          try { await Chain.deploy(path, [{ name: 'gnomod.toml', body: mod }, { name: 'hello.gno', body: body }]); this.toast('Deployed ✓ The testnet enables new realms in about a minute, then tap Call Hello.', 'ok'); }
+          try { await Chain.deploy(path, [{ name: 'gnomod.toml', body: mod }, { name: 'hello.gno', body: body }]); this.toast('Deployed ✓ Give it a minute to switch on, then tap Call Hello.', 'ok'); }
           catch (e) { this.toast(e.message || 'Deploy failed', 'err'); }
           finally { this.setState({ busy: false }); }
         },
         doCallHello: async () => { const a = this.me(); if (!a) { await this.connect(); } const w = this.me(); if (!w) return; await this.tx('gno.land/r/' + w + '/hello', 'Hello', [], 0, 'Your realm called MeQuest · card minted ✓'); },
-        doPartnerStart: () => { if (learnWaiting) { this.toast('mqlearn is still waiting for testnet approval. Try again later.', 'info'); return; } if (qk === 'myrealm') window.open('https://play.gno.land', '_blank', 'noopener'); else setClaim(qRaw.id, 'waiting'); },
+        doPartnerStart: () => { if (learnWaiting) { this.toast('mqlearn is still waiting for approval. Try again later.', 'info'); return; } if (qk === 'myrealm') window.open('https://play.gno.land', '_blank', 'noopener'); else setClaim(qRaw.id, 'waiting'); },
         fix: fix, quiz: quiz, myCode: myCode, namebox: namebox, onboard: onboard,
         postLink: S.postLink || '', setPostLink: (e) => set({ postLink: e && e.target ? e.target.value : '' }),
         doSubmit: async (e) => {

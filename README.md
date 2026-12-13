@@ -4,14 +4,26 @@
 
 MeQuest is a quest board on [gno.land](https://gno.land). Every quest is checked by public Gno code. You do the thing, tap **Check me**, and the realm runs the check against your wallet. If it passes, you're paid in GNOT from a locked pool and get a numbered, soulbound card. You don't need screenshots, a moderator, or trust.
 
-- **Live site:** https://redoxwork.github.io/mequest/
-- **Realm:** [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://onyx.testnets.gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) on the **onyx-1** testnet
-- **Demo video:** https://youtu.be/Y5sC4H0lA2M (2 min walkthrough)
-- Built for the **Gnome Tavern** hackathon. It's testnet only, so GNOT here has no real value.
+- **Live site:** https://redoxwork.github.io/mequest/ (reads mainnet; add `?net=testnet` for the onyx-1 version)
+- **Mainnet realm:** [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) on **Gno.land mainnet (gnoland-1)**
+- **Demo video:** https://youtu.be/Y5sC4H0lA2M (2 min walkthrough, recorded on onyx-1)
+- Built for the **Gnome Tavern** hackathon.
 
 ---
 
-## Live on onyx-1
+## Live on mainnet (gnoland-1)
+
+| Realm | Path | What it does |
+|---|---|---|
+| MeQuest core | [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest`](https://gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mequest) | quests, locked pools, checks, cards, receipts |
+| Learn Gno | [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mqlearn`](https://gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/mqlearn) | 3-lesson quiz; passing lesson 3 completes quest #8 by calling MeQuest |
+| VIP guestbook | [`gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/vipbook`](https://gno.land/r/g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l/vipbook) | only wallets with a Rare card or better can sign |
+
+Source: [`realms/mainnet/`](realms/mainnet). It's the same code as the testnet realms, with the partner realms moved under the same address. All three were deployed from the owner's wallet through Adena using [`docs/deploy.html`](docs/deploy.html), which also posts the 17 starter quests in one transaction.
+
+**Mainnet costs.** Gno charges a storage deposit of 100 ugnot per byte. Deploying all three realms cost about 8.4 GNOT, and each quest about 0.3 GNOT. A player's claim stores about 2.7 KB (receipt, card, stats), so it needs about 0.3 GNOT of deposit plus a small fee. Starter rewards are kept small (0.01 to 0.5 GNOT) because the 9 GNOT in pools came from the hackathon's deploy grant.
+
+## Also on onyx-1 (testnet)
 
 | Realm | Path | What it does |
 |---|---|---|

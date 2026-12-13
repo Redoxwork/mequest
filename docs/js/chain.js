@@ -139,8 +139,8 @@
           args: (args || []).map(String)
         }
       }],
-      gasFee: 1000000,
-      gasWanted: 50000000,
+      gasFee: C.gasFee || 1000000,
+      gasWanted: C.gasWanted || 50000000,
       memo: 'MeQuest'
     });
     if (res.status !== 'success') {
@@ -151,8 +151,10 @@
     return res.data || {};
   }
 
-  // Deploy a small package through Adena (no Playground needed).
-  async function deploy(path, files) {
+  // Deploy a package through Adena (no Playground needed).
+  // opts: { gasWanted, gasFee, maxDeposit } for bigger packages.
+  async function deploy(path, files, opts) {
+    opts = opts || {};
     if (!W.connected) await connect();
     const name = path.split('/').pop();
     const res = await window.adena.DoContract({
@@ -162,16 +164,34 @@
           creator: W.address,
           package: { name: name, path: path, files: files },
           send: '',
-          max_deposit: ''
+          max_deposit: opts.maxDeposit || ''
         }
       }],
-      gasFee: 10000000,
-      gasWanted: 50000000,
+      gasFee: opts.gasFee || (C.test ? 10000000 : 100000),
+      gasWanted: opts.gasWanted || 50000000,
       memo: 'MeQuest'
     });
     if (res.status !== 'success') throw new Error((res.message || 'Deploy failed') + (res.data ? ' · ' + JSON.stringify(res.data).slice(0, 200) : ''));
     return res.data || {};
   }
 
-  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, currentAccount: currentAccount, watch: watch, call: call, deploy: deploy, wallet: W, detect: detect, config: C };
+  // Several realm calls in one transaction (one Adena approval).
+  // calls: [{ pkg, func, args, send }] where send is ugnot.
+  async function callMany(calls, opts) {
+    opts = opts || {};
+    if (!W.connected) await connect();
+    const res = await window.adena.DoContract({
+      messages: calls.map((c) => ({
+        type: '/vm.m_call',
+        value: { caller: W.address, send: c.send ? c.send + 'ugnot' : '', pkg_path: c.pkg, func: c.func, args: (c.args || []).map(String) }
+      })),
+      gasFee: opts.gasFee || C.gasFee || 1000000,
+      gasWanted: opts.gasWanted || C.gasWanted || 50000000,
+      memo: 'MeQuest'
+    });
+    if (res.status !== 'success') throw new Error((res.message || 'Transaction failed') + (res.data ? ' · ' + JSON.stringify(res.data).slice(0, 200) : ''));
+    return res.data || {};
+  }
+
+  window.Chain = { api: api, evalStr: evalStr, evalRaw: evalRaw, balance: balance, connect: connect, resume: resume, disconnect: disconnect, currentAccount: currentAccount, watch: watch, call: call, callMany: callMany, deploy: deploy, wallet: W, detect: detect, config: C };
 })();

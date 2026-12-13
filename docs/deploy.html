@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MeQuest · mainnet deploy</title>
+<link rel="icon" href="art/emblem.png">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#FAF8F4;color:#111}
+main{max-width:680px;margin:40px auto;padding:0 18px;display:flex;flex-direction:column;gap:16px}
+h1{font:800 28px Montserrat,Inter,sans-serif;margin:0}
+.card{background:#fff;border:1px solid #E3D8C7;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card.done{border-color:#B9DCC1;background:#F6FBF7}
+.card h2{margin:0;font-size:17px;display:flex;gap:10px;align-items:center}
+.card h2 .st{margin-left:auto;font:600 12px 'JetBrains Mono',monospace;padding:4px 8px;border-radius:8px;background:#F4EEE4;color:#74572A}
+.card.done h2 .st{background:#E8F3EA;color:#166534}
+.muted{color:#5F584F;font-size:14px;line-height:1.5;margin:0}
+code{font:13px 'JetBrains Mono',monospace;background:#F4EEE4;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:0;background:#111;color:#fff;font:700 15px Inter,sans-serif;cursor:pointer;align-self:flex-start}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.gold{background:#C6A66B;color:#111}
+.out{font:13px 'JetBrains Mono',monospace;white-space:pre-wrap;margin:0;overflow-wrap:anywhere}
+.ok{color:#166534}.err{color:#B91C1C}
+a{color:#74572A}
+</style>
+</head>
+<body>
+<main>
+<h1>MeQuest · mainnet deploy</h1>
+<p class="muted">Puts MeQuest on <b>Gno.land mainnet (gnoland-1)</b> from your own wallet. Do the steps in order; each one asks Adena to approve. Already-done steps turn green, so it's safe to reload.</p>
+
+<div class="card" id="c0">
+<h2>Wallet <span class="st" id="s0">not connected</span></h2>
+<p class="muted" id="who">Use your main wallet (…jj0l) and switch Adena to <b>Gno.land mainnet</b>.</p>
+<button class="gold" id="connect">Connect Adena</button>
+</div>
+
+<div class="card" id="c1">
+<h2>1 · Deploy mequest <span class="st" id="s1">…</span></h2>
+<p class="muted">The quest board realm. Costs about <b>6.8 GNOT</b> storage deposit + 0.16 GNOT fee.</p>
+<p class="muted"><code id="p1"></code></p>
+<button id="b1" disabled>Deploy mequest</button>
+<p class="out" id="o1"></p>
+</div>
+
+<div class="card" id="c2">
+<h2>2 · Deploy mqlearn <span class="st" id="s2">…</span></h2>
+<p class="muted">The Learn Gno lessons. About <b>1.1 GNOT</b>.</p>
+<p class="muted"><code id="p2"></code></p>
+<button id="b2" disabled>Deploy mqlearn</button>
+<p class="out" id="o2"></p>
+</div>
+
+<div class="card" id="c3">
+<h2>3 · Deploy vipbook <span class="st" id="s3">…</span></h2>
+<p class="muted">The Rare+ guestbook. About <b>0.6 GNOT</b>.</p>
+<p class="muted"><code id="p3"></code></p>
+<button id="b3" disabled>Deploy vipbook</button>
+<p class="out" id="o3"></p>
+</div>
+
+<div class="card" id="c4">
+<h2>4 · Post the 17 starter quests <span class="st" id="s4">…</span></h2>
+<p class="muted">One approval posts all 17 cards. Locks <b>9 GNOT</b> in reward pools (paid out to players, unclaimed GNOT comes back after 30 days) + about 5.3 GNOT storage + 0.3 GNOT fee.</p>
+<button id="b4" disabled>Post 17 quests</button>
+<p class="out" id="o4"></p>
+</div>
+
+<div class="card" id="c5">
+<h2>5 · Link Learn Gno to quest #8 <span class="st" id="s5">…</span></h2>
+<p class="muted">Passing lesson 3 then mints the "Pass the Learn Gno lessons" card. Calls <code>mqlearn.LinkQuest(3, 8)</code>.</p>
+<button id="b5" disabled>Link lesson 3 → quest 8</button>
+<p class="out" id="o5"></p>
+</div>
+
+<div class="card">
+<h2>Done?</h2>
+<p class="muted">Open <a href="./">the site</a> (it now reads mainnet) and <a id="gw" target="_blank" rel="noopener">your realm on gno.land</a>.</p>
+</div>
+</main>
+<script src="config.js?v=main1"></script>
+<script>window.MQ_CONFIG = window.MQ_NETS.mainnet; window.MQ_CONFIG.seasonEnd = '2026-12-31T23:59:00Z';</script>
+<script src="js/chain.js?v=main1"></script>
+<script src="js/mainnet-pkgs.js?v=main1"></script>
+<script>
+(function () {
+  var C = window.MQ_CONFIG, P = window.MQ_MAINNET_PKGS, SEED = window.MQ_MAINNET_SEED;
+  var ADMIN = 'g1hwcp3aah5ehwq7zvz74c4x5nzewtgz2qmwjj0l';
+  var $ = function (id) { return document.getElementById(id); };
+  var me = '';
+  $('p1').textContent = P.mequest.path; $('p2').textContent = P.mqlearn.path; $('p3').textContent = P.vipbook.path;
+  $('gw').href = C.explorer + '/r/' + ADMIN + '/mequest'; $('gw').textContent = 'gno.land/r/…jj0l/mequest';
+
+  async function rpc(path, data) {
+    for (var i = 0; i < 6; i++) {
+      try {
+        var r = await fetch(C.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: path, data: btoa(unescape(encodeURIComponent(data))) } }) });
+        if (!r.ok) throw new Error('RPC ' + r.status);
+        var j = await r.json(); var rb = j.result.response.ResponseBase;
+        return { err: !!rb.Error, data: rb.Data ? decodeURIComponent(escape(atob(rb.Data))) : '' };
+      } catch (e) { await new Promise(function (ok) { setTimeout(ok, 400 * (i + 1)); }); }
+    }
+    return { err: true, data: '', down: true };
+  }
+  async function exists(path) { var r = await rpc('vm/qfile', path); return !r.err && r.data.length > 0; }
+  async function questCount() {
+    var r = await rpc('vm/qrender', P.mequest.path + ':api/quests');
+    if (r.err) return -1;
+    try { var j = JSON.parse(r.data); return Array.isArray(j) ? j.length : (j.quests || []).length; } catch (e) { return -1; }
+  }
+  var state = { d1: false, d2: false, d3: false, n: -1 };
+  function mark(i, done, label) { $('c' + i).className = 'card' + (done ? ' done' : ''); $('s' + i).textContent = label; }
+  async function refresh() {
+    state.d1 = await exists(P.mequest.path);
+    state.d2 = await exists(P.mqlearn.path);
+    state.d3 = await exists(P.vipbook.path);
+    state.n = state.d1 ? await questCount() : -1;
+    mark(1, state.d1, state.d1 ? 'live ✓' : 'not deployed');
+    mark(2, state.d2, state.d2 ? 'live ✓' : 'not deployed');
+    mark(3, state.d3, state.d3 ? 'live ✓' : 'not deployed');
+    mark(4, state.n >= 17, state.n >= 17 ? state.n + ' quests ✓' : state.n > 0 ? state.n + ' quests' : 'none yet');
+    if (!$('s5').dataset.done) mark(5, false, 'after step 4');
+    var admin = me === ADMIN;
+    $('b1').disabled = !admin || state.d1;
+    $('b2').disabled = !admin || !state.d1 || state.d2;
+    $('b3').disabled = !admin || !state.d1 || state.d3;
+    $('b4').disabled = !admin || !state.d1 || !state.d2 || state.n !== 0;
+    $('b5').disabled = !admin || !state.d2 || state.n < 8;
+  }
+  async function showWallet() {
+    me = Chain.wallet.address;
+    var bal = await Chain.balance(me).catch(function () { return null; });
+    var isAdmin = me === ADMIN;
+    $('who').innerHTML = '<code>' + me + '</code><br>' + (isAdmin ? '✓ admin wallet' : '✗ not the admin wallet, switch to …jj0l in Adena') + (bal !== null ? ' · balance <b>' + (bal / 1e6).toFixed(2) + ' GNOT</b>' : '');
+    mark(0, isAdmin, isAdmin ? 'connected ✓' : 'wrong wallet');
+    await refresh();
+  }
+  $('connect').onclick = async function () {
+    try {
+      if (!Chain.detect()) { $('who').textContent = 'Adena not found. Install it, then reload.'; return; }
+      await Chain.connect(); await showWallet();
+    } catch (e) { $('who').textContent = 'Could not connect: ' + e.message + '. In Adena, switch the network to Gno.land mainnet (gnoland-1), then try again.'; }
+  };
+  function step(n, fn, okMsg) {
+    $('b' + n).onclick = async function () {
+      $('b' + n).disabled = true; $('o' + n).className = 'out'; $('o' + n).textContent = 'Waiting for Adena…';
+      try { await fn(); $('o' + n).className = 'out ok'; $('o' + n).textContent = okMsg; if (n === 5) { $('s5').dataset.done = '1'; mark(5, true, 'linked ✓'); } }
+      catch (e) { $('o' + n).className = 'out err'; $('o' + n).textContent = 'Failed: ' + e.message; }
+      setTimeout(showWallet, 2500);
+    };
+  }
+  step(1, function () { return Chain.deploy(P.mequest.path, P.mequest.files, { gasWanted: 80000000, gasFee: 160000, maxDeposit: '8000000ugnot' }); }, 'Deployed ✓ mequest is on mainnet.');
+  step(2, function () { return Chain.deploy(P.mqlearn.path, P.mqlearn.files, { gasWanted: 30000000, gasFee: 60000, maxDeposit: '1500000ugnot' }); }, 'Deployed ✓ mqlearn is on mainnet.');
+  step(3, function () { return Chain.deploy(P.vipbook.path, P.vipbook.files, { gasWanted: 30000000, gasFee: 60000, maxDeposit: '1000000ugnot' }); }, 'Deployed ✓ vipbook is on mainnet.');
+  step(4, function () {
+    var calls = SEED.map(function (q) {
+      var a = q.slice(0, 8).map(function (x) { return x === 'LEARN' ? C.learn : String(x); });
+      a.push('30');
+      return { pkg: C.mequest, func: 'CreateQuest', args: a, send: q[8] };
+    });
+    return Chain.callMany(calls, { gasWanted: 150000000, gasFee: 300000 });
+  }, 'Posted ✓ 17 quests are live.');
+  step(5, function () { return Chain.call(C.learn, 'LinkQuest', ['3', '8']); }, 'Linked ✓ lesson 3 now completes quest #8.');
+  refresh();
+  Chain.resume().then(function () { if (Chain.wallet.connected) showWallet(); }).catch(function () {});
+})();
+</script>
+</body>
+</html>
