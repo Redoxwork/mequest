@@ -149,7 +149,7 @@ a{color:#74572A}
       $('b' + n).disabled = true; $('o' + n).className = 'out'; $('o' + n).textContent = 'Waiting for Adena…';
       try { await fn(); $('o' + n).className = 'out ok'; $('o' + n).textContent = okMsg; if (n === 5) { $('s5').dataset.done = '1'; mark(5, true, 'linked ✓'); } }
       catch (e) { $('o' + n).className = 'out err'; $('o' + n).textContent = 'Failed: ' + e.message; }
-      setTimeout(showWallet, 2500); setInterval(refresh, 60000);
+      setTimeout(showWallet, 2500);
     };
   }
   step(1, function () { return Chain.deploy(P.mequest.path, P.mequest.files, { gasWanted: 80000000, gasFee: 160000, maxDeposit: '8000000ugnot' }).then(function (r) { try { localStorage.setItem('mq-sent-mequest', '1'); } catch (e) {} return r; }); }, 'Sent ✓ Waiting for Gno.land package review (GPAS), usually about an hour.');
@@ -165,6 +165,7 @@ a{color:#74572A}
   }, 'Posted ✓ 17 quests are live.');
   step(5, function () { return Chain.call(C.learn, 'LinkQuest', ['3', '8']); }, 'Linked ✓ lesson 3 now completes quest #8.');
   refresh();
+  setInterval(refresh, 60000);
   Chain.resume().then(function () { if (Chain.wallet.connected) showWallet(); }).catch(function () {});
 })();
 </script>
